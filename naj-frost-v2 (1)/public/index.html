@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Michigan Frost Law Monitor — NAJ Trucking</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:#0A0A0A;color:#fff;font-family:"Arial Narrow",Arial,sans-serif}
+    input,button{font-family:inherit}
+    input::placeholder{color:#444}
+    a{text-decoration:none}
+    ::-webkit-scrollbar{width:6px}
+    ::-webkit-scrollbar-thumb{background:#C9A84C;border-radius:3px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .spin{display:inline-block;animation:spin 1s linear infinite}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var e = React.createElement;
+var useState = React.useState;
+var useEffect = React.useEffect;
+
+var C = {
+  bg:'#0A0A0A', surface:'#141414', surfaceAlt:'#1C1C1C',
+  border:'#2A2A2A', gold:'#C9A84C', goldBright:'#F0C040',
+  white:'#FFFFFF', gray:'#888888', grayDark:'#444444',
+  green:'#2E7D32', orange:'#E65100', blue:'#1565C0'
+};
+
+// ── Static county database ────────────────────────────────────────────────────
+// Each county has road commission contact, typical frost law window, and road classes affected
+var COUNTY_DATA = {
+  "Alcona":     { phone:"989-736-8935", typically:"Feb 15 – Apr 30", roads:"All local roads", notes:"Rural county, frost laws often extended. Call road commission for current status." },
+  "Alger":      { phone:"906-387-3008", typically:"Mar 1 – May 15",  roads:"Local & secondary roads", notes:"UP county — longer frost season due to northern climate." },
+  "Allegan":    { phone:"269-673-8400", typically:"Feb 15 – Apr 15", roads:"Local roads, M-routes", notes:"SW Michigan — earlier thaw typical." },
+  "Alpena":     { phone:"989-354-9691", typically:"Mar 1 – May 1",   roads:"All local roads", notes:"Northern Lower Peninsula — longer freeze season." },
+  "Antrim":     { phone:"231-533-8644", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"Northern LP. Contact road commission for rural route status." },
+  "Arenac":     { phone:"989-846-6208", typically:"Feb 20 – Apr 20", roads:"Local & county roads", notes:"Check M-61 and local road conditions separately." },
+  "Baraga":     { phone:"906-524-6140", typically:"Mar 15 – May 15", roads:"All roads including US-41", notes:"Remote UP county, extended frost season." },
+  "Barry":      { phone:"269-945-9545", typically:"Feb 15 – Apr 10", roads:"Local roads", notes:"Central-west Michigan, moderate frost season." },
+  "Bay":        { phone:"989-895-4049", typically:"Feb 15 – Apr 15", roads:"Local & secondary roads", notes:"Saginaw Bay influence. Contact commission for M-15 status." },
+  "Benzie":     { phone:"231-882-9661", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"Lake influence extends season slightly." },
+  "Berrien":    { phone:"269-983-7111", typically:"Feb 1 – Mar 31",  roads:"Local roads", notes:"Southwest tip — earliest thaw in Michigan." },
+  "Branch":     { phone:"517-279-4371", typically:"Feb 15 – Apr 15", roads:"Local roads", notes:"South-central Michigan." },
+  "Calhoun":    { phone:"269-781-0821", typically:"Feb 15 – Apr 15", roads:"Local roads", notes:"Battle Creek area. Interstate routes unaffected." },
+  "Cass":       { phone:"269-445-4464", typically:"Feb 1 – Apr 1",   roads:"Local roads", notes:"SW Michigan, shorter frost season." },
+  "Charlevoix": { phone:"231-547-6671", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Lake Michigan shore — moderate season." },
+  "Cheboygan":  { phone:"231-627-8489", typically:"Mar 1 – May 15",  roads:"Local & secondary roads", notes:"Northern LP, extended season typical." },
+  "Chippewa":   { phone:"906-635-6340", typically:"Apr 1 – Jun 1",   roads:"All local roads", notes:"Eastern UP — latest frost law season in Michigan." },
+  "Clare":      { phone:"989-539-7847", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Central Michigan, moderate season." },
+  "Clinton":    { phone:"989-224-5150", typically:"Feb 20 – Apr 20", roads:"Local & county roads", notes:"Lansing area county." },
+  "Crawford":   { phone:"989-348-2841", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, forested — extended season." },
+  "Delta":      { phone:"906-786-1234", typically:"Mar 15 – May 15", roads:"Local roads", notes:"UP county, Escanaba area." },
+  "Dickinson":  { phone:"906-774-2188", typically:"Apr 1 – May 31",  roads:"Local roads", notes:"Western UP, extended season." },
+  "Eaton":      { phone:"517-543-3150", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"Lansing-area county." },
+  "Emmet":      { phone:"231-348-1740", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Petoskey area — lake-effect extends season." },
+  "Genesee":    { phone:"810-767-4920", typically:"Feb 15 – Apr 15", roads:"Local & county roads", notes:"Flint metro — local roads only, trunk lines unaffected." },
+  "Gladwin":    { phone:"989-426-9231", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"Central Michigan, moderate season." },
+  "Gogebic":    { phone:"906-667-0381", typically:"Apr 1 – Jun 1",   roads:"All local roads", notes:"Northwestern UP — longest frost season in the state." },
+  "Grand Traverse": { phone:"231-922-4848", typically:"Mar 1 – May 1",  roads:"Local roads", notes:"Traverse City area. M-72 and US-31 typically unaffected." },
+  "Gratiot":    { phone:"989-875-5235", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"Mid-Michigan agricultural county." },
+  "Hillsdale":  { phone:"517-437-3303", typically:"Feb 15 – Apr 15", roads:"Local roads", notes:"Southern Michigan border county." },
+  "Houghton":   { phone:"906-482-7856", typically:"Apr 1 – Jun 1",   roads:"All roads", notes:"Keweenaw Peninsula — longest UP frost season." },
+  "Huron":      { phone:"989-269-6431", typically:"Mar 1 – Apr 30",  roads:"Local roads, thumb region", notes:"Thumb region — clay soils extend frost law period." },
+  "Ingham":     { phone:"517-676-2233", typically:"Feb 20 – Apr 20", roads:"Local & secondary roads", notes:"Lansing metro. Trunk lines typically unaffected." },
+  "Ionia":      { phone:"616-527-1700", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"West-central Michigan." },
+  "Iosco":      { phone:"989-362-4444", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northeast LP, Au Sable River area." },
+  "Iron":       { phone:"906-265-3521", typically:"Apr 1 – May 31",  roads:"Local & secondary roads", notes:"Western UP — extended season." },
+  "Isabella":   { phone:"989-772-0911", typically:"Feb 20 – Apr 30", roads:"Local roads", notes:"Mid-Michigan, Mt. Pleasant area." },
+  "Jackson":    { phone:"517-788-4426", typically:"Feb 15 – Apr 15", roads:"Local roads", notes:"South-central Michigan." },
+  "Kalamazoo":  { phone:"269-381-3171", typically:"Feb 1 – Apr 1",   roads:"Local roads", notes:"SW Michigan — earlier thaw due to lake effect." },
+  "Kalkaska":   { phone:"231-258-2838", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, forested terrain." },
+  "Kent":       { phone:"616-242-6900", typically:"Feb 15 – Apr 15", roads:"Local & secondary roads", notes:"Grand Rapids metro. M-routes typically unaffected." },
+  "Keweenaw":   { phone:"906-337-2229", typically:"Apr 15 – Jun 15", roads:"All roads", notes:"Northernmost county — latest thaw in state." },
+  "Lake":       { phone:"231-745-2141", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"West-central LP." },
+  "Lapeer":     { phone:"810-245-4700", typically:"Feb 20 – Apr 20", roads:"Local & county roads", notes:"Thumb region county." },
+  "Leelanau":   { phone:"231-256-8304", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Traverse Bay area peninsula." },
+  "Lenawee":    { phone:"517-264-5250", typically:"Feb 15 – Apr 10", roads:"Local roads", notes:"Southern Michigan border county." },
+  "Livingston": { phone:"517-546-4210", typically:"Feb 20 – Apr 15", roads:"Local & county roads", notes:"Howell/Brighton area. Local roads only." },
+  "Luce":       { phone:"906-293-5102", typically:"Apr 1 – May 31",  roads:"Local roads", notes:"Eastern UP, Newberry area." },
+  "Mackinac":   { phone:"906-643-8803", typically:"Apr 1 – Jun 1",   roads:"Local roads", notes:"Bridge county — extended season." },
+  "Macomb":     { phone:"586-463-8671", typically:"Feb 15 – Apr 10", roads:"Local roads only", notes:"Detroit metro north. Local roads only — M-routes unaffected." },
+  "Manistee":   { phone:"231-723-3270", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"Lake Michigan coast, moderate season." },
+  "Marquette":  { phone:"906-225-8243", typically:"Apr 1 – May 31",  roads:"Local & secondary roads", notes:"UP's largest county — extended season." },
+  "Mason":      { phone:"231-869-5511", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"West-central LP, Ludington area." },
+  "Mecosta":    { phone:"231-592-3585", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"Mid-Michigan, Big Rapids area." },
+  "Menominee":  { phone:"906-863-5548", typically:"Mar 15 – May 15", roads:"Local roads", notes:"Western UP border county." },
+  "Midland":    { phone:"989-832-6840", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"Mid-Michigan, Dow Chemical area." },
+  "Missaukee":  { phone:"231-839-4418", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, Lake City area." },
+  "Monroe":     { phone:"734-240-5100", typically:"Feb 1 – Mar 31",  roads:"Local roads", notes:"Southern Michigan — earliest thaw, shortest season." },
+  "Montcalm":   { phone:"989-831-7500", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"West-central Michigan." },
+  "Montmorency":{ phone:"989-785-8022", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, Atlanta area." },
+  "Muskegon":   { phone:"231-773-3421", typically:"Feb 15 – Apr 15", roads:"Local roads", notes:"Lake Michigan coast, moderate season." },
+  "Newaygo":    { phone:"231-689-7001", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"West-central Michigan." },
+  "Oakland":    { phone:"248-858-4835", typically:"Feb 15 – Apr 10", roads:"Local roads only", notes:"Detroit metro north. Trunk lines unaffected." },
+  "Oceana":     { phone:"231-873-3541", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"West Michigan coast." },
+  "Ogemaw":     { phone:"989-345-0990", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, West Branch area." },
+  "Ontonagon":  { phone:"906-884-2362", typically:"Apr 1 – Jun 1",   roads:"Local roads", notes:"Remote western UP — very extended season." },
+  "Osceola":    { phone:"231-796-4608", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Central LP." },
+  "Oscoda":     { phone:"989-826-1160", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, Mio area." },
+  "Otsego":     { phone:"989-731-0236", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, Gaylord area." },
+  "Ottawa":     { phone:"616-738-4900", typically:"Feb 15 – Apr 10", roads:"Local roads", notes:"Holland/Grand Haven area, lake effect." },
+  "Presque Isle":{ phone:"989-734-3588", typically:"Mar 1 – May 15", roads:"Local roads", notes:"Northern LP, Rogers City area." },
+  "Roscommon":  { phone:"989-275-8400", typically:"Mar 1 – May 1",   roads:"Local roads", notes:"Northern LP, Houghton Lake area." },
+  "Saginaw":    { phone:"989-758-3900", typically:"Feb 20 – Apr 20", roads:"Local & secondary roads", notes:"Mid-Michigan metro. Local roads only." },
+  "St. Clair":  { phone:"810-989-6950", typically:"Feb 15 – Apr 15", roads:"Local & county roads", notes:"Blue Water area. Thumb region clay soils." },
+  "St. Joseph": { phone:"269-467-5547", typically:"Feb 1 – Apr 1",   roads:"Local roads", notes:"SW Michigan border county." },
+  "Sanilac":    { phone:"810-648-2921", typically:"Mar 1 – Apr 30",  roads:"Local roads, thumb region", notes:"Thumb region — heavy clay soils, extended season." },
+  "Schoolcraft":{ phone:"906-341-5841", typically:"Apr 1 – Jun 1",   roads:"Local roads", notes:"Central UP, Manistique area." },
+  "Shiawassee": { phone:"989-743-2215", typically:"Feb 20 – Apr 20", roads:"Local roads", notes:"Owosso area, mid-Michigan." },
+  "Tuscola":    { phone:"989-672-3770", typically:"Mar 1 – Apr 30",  roads:"Local roads, thumb region", notes:"Thumb region — clay soils extend season." },
+  "Van Buren":  { phone:"269-657-5280", typically:"Feb 1 – Apr 1",   roads:"Local roads", notes:"SW Michigan, Lake Michigan coast." },
+  "Washtenaw":  { phone:"734-973-4900", typically:"Feb 15 – Apr 10", roads:"Local roads", notes:"Ann Arbor area. Local roads only." },
+  "Wayne":      { phone:"734-326-3700", typically:"Feb 15 – Apr 10", roads:"Local roads only", notes:"Detroit metro. Only local/county roads affected — I-94, I-75, M-routes unaffected." },
+  "Wexford":    { phone:"231-779-9474", typically:"Mar 1 – Apr 30",  roads:"Local roads", notes:"North-central LP, Cadillac area." }
+};
+
+var ALL_COUNTIES = Object.keys(COUNTY_DATA).sort();
+
+var COUNTY_CENTROIDS = {
+  "Alcona":[-83.63,44.67],"Alger":[-86.55,46.44],"Allegan":[-85.90,42.59],"Alpena":[-83.77,45.06],
+  "Antrim":[-85.17,44.99],"Arenac":[-83.97,44.02],"Baraga":[-88.41,46.76],"Barry":[-85.31,42.60],
+  "Bay":[-83.99,43.72],"Benzie":[-86.25,44.64],"Berrien":[-86.43,41.93],"Branch":[-85.06,41.91],
+  "Calhoun":[-85.00,42.25],"Cass":[-85.99,41.92],"Charlevoix":[-85.26,45.35],"Cheboygan":[-84.48,45.44],
+  "Chippewa":[-84.57,46.36],"Clare":[-84.84,43.98],"Clinton":[-84.60,42.94],"Crawford":[-84.61,44.68],
+  "Delta":[-86.80,45.93],"Dickinson":[-87.84,46.00],"Eaton":[-84.86,42.60],"Emmet":[-84.90,45.56],
+  "Genesee":[-83.71,43.02],"Gladwin":[-84.48,43.97],"Gogebic":[-89.77,46.58],"Grand Traverse":[-85.57,44.75],
+  "Gratiot":[-84.60,43.28],"Hillsdale":[-84.58,41.88],"Houghton":[-88.66,47.13],"Huron":[-83.02,43.96],
+  "Ingham":[-84.37,42.59],"Ionia":[-85.07,42.95],"Iosco":[-83.70,44.37],"Iron":[-88.48,46.27],
+  "Isabella":[-84.85,43.65],"Jackson":[-84.42,42.25],"Kalamazoo":[-85.53,42.27],"Kalkaska":[-85.17,44.73],
+  "Kent":[-85.55,43.03],"Keweenaw":[-87.97,47.49],"Lake":[-85.76,43.95],"Lapeer":[-83.19,43.09],
+  "Leelanau":[-85.84,45.05],"Lenawee":[-84.05,41.89],"Livingston":[-83.91,42.59],"Luce":[-85.50,46.47],
+  "Mackinac":[-84.90,46.07],"Macomb":[-82.92,42.68],"Manistee":[-86.23,44.25],"Marquette":[-87.60,46.56],
+  "Mason":[-86.40,43.96],"Mecosta":[-85.33,43.64],"Menominee":[-87.56,45.48],"Midland":[-84.37,43.63],
+  "Missaukee":[-85.10,44.34],"Monroe":[-83.52,41.92],"Montcalm":[-85.15,43.31],"Montmorency":[-84.13,45.02],
+  "Muskegon":[-86.27,43.33],"Newaygo":[-85.80,43.52],"Oakland":[-83.38,42.66],"Oceana":[-86.52,43.69],
+  "Ogemaw":[-84.12,44.34],"Ontonagon":[-89.38,46.72],"Osceola":[-85.32,43.98],"Oscoda":[-84.20,44.68],
+  "Otsego":[-84.62,45.02],"Ottawa":[-85.95,42.95],"Presque Isle":[-83.96,45.37],"Roscommon":[-84.60,44.35],
+  "Saginaw":[-84.06,43.41],"St. Clair":[-82.66,42.91],"St. Joseph":[-85.53,41.92],"Sanilac":[-82.73,43.43],
+  "Schoolcraft":[-86.25,46.15],"Shiawassee":[-84.15,42.95],"Tuscola":[-83.44,43.50],"Van Buren":[-86.23,42.26],
+  "Washtenaw":[-83.73,42.25],"Wayne":[-83.26,42.34],"Wexford":[-85.57,44.32]
+};
+
+// Determine frost law season status based on current date
+function getFrostStatus() {
+  var now = new Date();
+  var month = now.getMonth() + 1; // 1-12
+  var day = now.getDate();
+  // Frost law season in Michigan is roughly Feb 1 – May 15
+  if (month < 2) return "LIFTED";
+  if (month === 2 && day < 1) return "LIFTED";
+  if (month === 2 || month === 3) return "ACTIVE";
+  if (month === 4) return "ACTIVE";
+  if (month === 5 && day <= 15) return "PENDING";
+  return "LIFTED";
+}
+
+function getCountyStatus(countyName) {
+  var data = COUNTY_DATA[countyName];
+  if (!data) return "INFO";
+  var now = new Date();
+  var month = now.getMonth() + 1;
+  var day = now.getDate();
+  // Parse typical window
+  var typically = data.typically; // e.g. "Feb 15 – Apr 30"
+  var MONTHS = { Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12 };
+  var match = typically.match(/(\w+)\s+(\d+)\s*[–-]\s*(\w+)\s+(\d+)/);
+  if (!match) return getFrostStatus();
+  var startM = MONTHS[match[1]], startD = parseInt(match[2]);
+  var endM   = MONTHS[match[3]], endD   = parseInt(match[4]);
+  var startDoy = startM * 100 + startD;
+  var endDoy   = endM   * 100 + endD;
+  var nowDoy   = month  * 100 + day;
+  // 2 weeks before start = PENDING
+  var preStart = (startM === 1 ? 12*100+startD-14 : startM*100 + startD - 14);
+  if (nowDoy >= startDoy && nowDoy <= endDoy) return "ACTIVE";
+  if (nowDoy > endDoy) return "LIFTED";
+  if (nowDoy >= preStart) return "PENDING";
+  return "INFO";
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+var STATUS_STYLE = {
+  ACTIVE:  { bg:'#7A3A00', border:'#C97A00', badge:'#C97A00', label:'⚠ ACTIVE' },
+  LIFTED:  { bg:'#0D2A0D', border:C.green,   badge:C.green,   label:'✓ LIFTED' },
+  PENDING: { bg:'#2A1A00', border:C.orange,  badge:C.orange,  label:'◷ PENDING' },
+  INFO:    { bg:'#0D1A2A', border:C.blue,    badge:C.blue,    label:'ℹ INFO' }
+};
+
+function Spinner() {
+  return e('div', { style:{textAlign:'center',padding:'40px',color:C.grayDark} },
+    e('span', { className:'spin', style:{fontSize:'28px'} }, '⟳'),
+    e('div', { style:{fontSize:'12px',letterSpacing:'2px',marginTop:'10px'} }, 'LOADING…')
+  );
+}
+
+function ErrBox(props) {
+  return e('div', { style:{background:'#1A0A0A',border:'1px solid #C97A00',borderRadius:'3px',padding:'14px',color:'#FFAA44',fontSize:'13px',marginBottom:'12px',display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px'} },
+    e('span', null, '⚠ ' + props.msg),
+    props.onRetry && e('button', { onClick:props.onRetry, style:{background:'none',border:'1px solid #FFAA44',color:'#FFAA44',padding:'4px 12px',borderRadius:'3px',cursor:'pointer',fontSize:'11px'} }, 'RETRY')
+  );
+}
+
+function StatusBadge(props) {
+  var s = STATUS_STYLE[props.status] || STATUS_STYLE.INFO;
+  return e('span', { style:{background:s.badge,color:'#fff',padding:'2px 10px',borderRadius:'2px',fontSize:'10px',fontWeight:'700',letterSpacing:'1.5px'} }, s.label);
+}
+
+// ── Statewide card ────────────────────────────────────────────────────────────
+function StatewideCard(props) {
+  var u = props.u;
+  var rs = useState(false); var open = rs[0]; var setOpen = rs[1];
+  var s = STATUS_STYLE[u.status] || STATUS_STYLE.INFO;
+  return e('div', { style:{background:s.bg,border:'1px solid '+s.border,borderLeft:'4px solid '+s.badge,borderRadius:'3px'} },
+    e('div', { onClick:function(){ setOpen(!open); }, style:{padding:'16px 18px',cursor:'pointer'} },
+      e('div', { style:{display:'flex',justifyContent:'space-between',gap:'10px'} },
+        e('div', { style:{flex:1} },
+          e('div', { style:{display:'flex',gap:'8px',marginBottom:'6px',flexWrap:'wrap',alignItems:'center'} },
+            e(StatusBadge, { status:u.status }),
+            u.counties && e('span', { style:{fontSize:'11px',color:C.gray} }, '📍 ' + u.counties),
+            e('span', { style:{fontSize:'11px',color:C.grayDark} }, u.source + ' · ' + u.date)
+          ),
+          e('div', { style:{fontSize:'15px',fontWeight:'700',marginBottom:'4px'} }, u.title),
+          e('div', { style:{fontSize:'13px',color:'#BBBBBB',lineHeight:'1.6'} }, u.description)
+        ),
+        e('div', { style:{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:'6px',flexShrink:0} },
+          e('span', { style:{color:C.gold} }, open ? '▲' : '▼'),
+          u.weightLimit && e('span', { style:{background:'#C9A84C22',border:'1px solid '+C.gold,color:C.goldBright,padding:'3px 10px',borderRadius:'2px',fontSize:'12px',fontWeight:'700'} }, '⚖ ' + u.weightLimit)
+        )
+      )
+    ),
+    open && e('div', { style:{padding:'0 18px 16px',borderTop:'1px solid '+C.border} },
+      e('div', { style:{marginTop:'12px',display:'grid',gridTemplateColumns:'1fr 1fr',gap:'4px'} },
+        u.weightLimit && e('div', { style:{padding:'4px 0',borderBottom:'1px solid '+C.border,fontSize:'13px'} },
+          e('span', { style:{color:C.grayDark,fontSize:'11px',letterSpacing:'1px'} }, '⚖ WEIGHT LIMIT  '),
+          e('span', { style:{color:C.goldBright,fontWeight:'700'} }, u.weightLimit)
+        ),
+        u.normalLimit && e('div', { style:{padding:'4px 0',borderBottom:'1px solid '+C.border,fontSize:'13px'} },
+          e('span', { style:{color:C.grayDark,fontSize:'11px',letterSpacing:'1px'} }, '📏 NORMAL LIMIT  '),
+          e('span', { style:{color:C.white} }, u.normalLimit)
+        ),
+        u.roadClass && e('div', { style:{padding:'4px 0',borderBottom:'1px solid '+C.border,fontSize:'13px',gridColumn:'1/-1'} },
+          e('span', { style:{color:C.grayDark,fontSize:'11px',letterSpacing:'1px'} }, '🛣 ROAD CLASS  '),
+          e('span', { style:{color:C.white} }, u.roadClass)
+        ),
+        u.liftDate && e('div', { style:{padding:'4px 0',borderBottom:'1px solid '+C.border,fontSize:'13px',gridColumn:'1/-1'} },
+          e('span', { style:{color:C.grayDark,fontSize:'11px',letterSpacing:'1px'} }, '🔓 EXPECTED LIFT  '),
+          e('span', { style:{color:C.goldBright,fontWeight:'700'} }, u.liftDate)
+        )
+      ),
+      u.url && e('a', { href:u.url, target:'_blank', rel:'noopener noreferrer',
+        style:{display:'inline-block',marginTop:'12px',border:'1px solid '+C.border,color:C.gray,padding:'6px 14px',borderRadius:'3px',fontSize:'11px',letterSpacing:'1px'} }, 'VIEW ON MDOT ↗')
+    )
+  );
+}
+
+// ── Statewide Tab ─────────────────────────────────────────────────────────────
+function StatewideTab() {
+  var rs = useState(null); var data = rs[0]; var setData = rs[1];
+  var rl = useState(false); var loading = rl[0]; var setLoading = rl[1];
+  var re = useState(null); var error = re[0]; var setError = re[1];
+  var rts = useState(null); var fetchedAt = rts[0]; var setFetchedAt = rts[1];
+
+  function load() {
+    setLoading(true); setError(null);
+    fetch('/.netlify/functions/frost-data')
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        setData(res.data);
+        setFetchedAt(new Date());
+        setLoading(false);
+      })
+      .catch(function(err){
+        setError('Could not fetch MDOT data: ' + err.message);
+        setLoading(false);
+      });
+  }
+
+  useEffect(function(){ load(); }, []);
+
+  return e('div', null,
+    e('div', { style:{display:'flex',alignItems:'center',gap:'12px',marginBottom:'20px',flexWrap:'wrap'} },
+      e('button', { onClick:load, disabled:loading,
+        style:{background:loading ? C.surfaceAlt : C.gold,color:loading ? C.gray : '#0A0A0A',border:'1px solid '+(loading ? C.border : C.gold),padding:'9px 22px',borderRadius:'3px',fontSize:'12px',fontWeight:'700',letterSpacing:'2px',cursor:loading ? 'not-allowed' : 'pointer',textTransform:'uppercase'} },
+        loading ? '⟳ FETCHING MDOT…' : '⟳ REFRESH FROM MDOT'
+      ),
+      fetchedAt && e('span', { style:{fontSize:'11px',color:C.grayDark} }, 'FETCHED ' + fetchedAt.toLocaleTimeString())
+    ),
+    e('div', { style:{background:C.surface,border:'1px solid '+C.border,borderRadius:'3px',padding:'12px 16px',marginBottom:'16px',fontSize:'12px',color:C.gray,lineHeight:'1.7'} },
+      '📡 Live data pulled directly from ',
+      e('a', { href:'https://www.michigan.gov/mdot/travel/trucks-movers/frost-laws', target:'_blank', style:{color:C.gold} }, 'michigan.gov/mdot'),
+      ' — no AI involved. Click Refresh to re-fetch at any time.'
+    ),
+    error && e(ErrBox, { msg:error, onRetry:load }),
+    loading && e(Spinner),
+    !loading && data && e('div', { style:{display:'flex',flexDirection:'column',gap:'10px'} },
+      data.map(function(u,i){ return e(StatewideCard, { key:i, u:u }); })
+    )
+  );
+}
+
+// ── County Tab ────────────────────────────────────────────────────────────────
+function CountyTab() {
+  var rs = useState(''); var search = rs[0]; var setSearch = rs[1];
+  var rd = useState(false); var showDrop = rd[0]; var setShowDrop = rd[1];
+  var rsel = useState(null); var selected = rsel[0]; var setSelected = rsel[1];
+
+  var filtered = search.length > 0
+    ? ALL_COUNTIES.filter(function(c){ return c.toLowerCase().indexOf(search.toLowerCase()) !== -1; })
+    : [];
+
+  function select(county) {
+    setSelected(county);
+    setSearch(county);
+    setShowDrop(false);
+  }
+
+  var county = selected ? COUNTY_DATA[selected] : null;
+  var status = selected ? getCountyStatus(selected) : null;
+  var s = status ? (STATUS_STYLE[status] || STATUS_STYLE.INFO) : null;
+  var now = new Date();
+  var month = now.getMonth() + 1;
+  var isSeason = month >= 2 && month <= 5;
+
+  return e('div', null,
+    e('div', { style:{fontSize:'13px',color:C.gray,marginBottom:'14px',lineHeight:'1.7'} },
+      "Instant lookup for any of Michigan's 83 counties — road commission contacts, typical frost law windows, and affected road classes. No API calls needed."
+    ),
+    // Search input
+    e('div', { style:{position:'relative',maxWidth:'400px',marginBottom:'24px'} },
+      e('input', { type:'text', placeholder:'Type a county name…', value:search,
+        onChange:function(ev){ setSearch(ev.target.value); setShowDrop(true); if(!ev.target.value) setSelected(null); },
+        onFocus:function(){ setShowDrop(true); },
+        onBlur:function(){ setTimeout(function(){ setShowDrop(false); }, 150); },
+        style:{width:'100%',background:C.surface,border:'1px solid '+C.gold,color:C.white,padding:'11px 16px',borderRadius:'3px',fontSize:'14px',outline:'none'} }),
+      showDrop && filtered.length > 0 && e('div', { style:{position:'absolute',top:'100%',left:0,right:0,background:C.surfaceAlt,border:'1px solid '+C.border,borderTop:'none',borderRadius:'0 0 3px 3px',zIndex:100,maxHeight:'240px',overflowY:'auto'} },
+        filtered.map(function(c){
+          return e('div', { key:c, onMouseDown:function(){ select(c); },
+            style:{padding:'10px 16px',cursor:'pointer',fontSize:'13px',borderBottom:'1px solid '+C.border} },
+            '📍 ' + c + ' County');
+        })
+      )
+    ),
+    // County result
+    county && e('div', null,
+      // Status banner
+      e('div', { style:{background:s.bg,border:'2px solid '+s.border,borderRadius:'3px',padding:'16px 20px',marginBottom:'14px'} },
+        e('div', { style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',flexWrap:'wrap',gap:'10px'} },
+          e('div', null,
+            e('div', { style:{display:'flex',gap:'10px',alignItems:'center',marginBottom:'8px'} },
+              e(StatusBadge, { status:status }),
+              e('span', { style:{fontSize:'16px',fontWeight:'900',color:C.goldBright,letterSpacing:'1px'} }, selected + ' County')
+            ),
+            e('div', { style:{fontSize:'13px',color:'#BBBBBB',lineHeight:'1.7'} }, county.notes)
+          )
+        )
+      ),
+      // Details grid
+      e('div', { style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px',marginBottom:'14px'} },
+        // Typical window
+        e('div', { style:{background:C.surface,border:'1px solid '+C.border,borderRadius:'3px',padding:'14px'} },
+          e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'6px'} }, '📅 TYPICAL FROST LAW WINDOW'),
+          e('div', { style:{fontSize:'15px',fontWeight:'700',color:isSeason ? C.goldBright : C.white} }, county.typically),
+          e('div', { style:{fontSize:'11px',color:C.grayDark,marginTop:'4px'} }, 'Based on historical patterns')
+        ),
+        // Roads affected
+        e('div', { style:{background:C.surface,border:'1px solid '+C.border,borderRadius:'3px',padding:'14px'} },
+          e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'6px'} }, '🛣 ROADS TYPICALLY AFFECTED'),
+          e('div', { style:{fontSize:'14px',fontWeight:'700',color:C.white} }, county.roads),
+          e('div', { style:{fontSize:'11px',color:C.grayDark,marginTop:'4px'} }, 'Interstate & M-routes usually exempt')
+        ),
+        // Weight limits
+        e('div', { style:{background:C.surface,border:'1px solid '+C.border,borderRadius:'3px',padding:'14px'} },
+          e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'6px'} }, '⚖ WEIGHT LIMITS DURING FROST LAW'),
+          e('div', { style:{fontSize:'14px',fontWeight:'700',color:status==='ACTIVE' ? '#FFAA44' : C.white} }, status==='ACTIVE' ? 'Reduced — call for exact limits' : 'Normal limits apply'),
+          e('div', { style:{fontSize:'11px',color:C.grayDark,marginTop:'4px'} }, 'Normal max: 80,000 lbs gross')
+        ),
+        // Contact
+        e('div', { style:{background:C.surface,border:'1px solid '+C.gold,borderRadius:'3px',padding:'14px'} },
+          e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'6px'} }, '📞 ROAD COMMISSION CONTACT'),
+          e('a', { href:'tel:' + county.phone, style:{fontSize:'16px',fontWeight:'900',color:C.gold,letterSpacing:'1px'} }, county.phone),
+          e('div', { style:{fontSize:'11px',color:C.grayDark,marginTop:'4px'} }, 'Call to verify current status')
+        )
+      ),
+      // Warning box
+      e('div', { style:{background:'#0D1A2A',border:'1px solid '+C.blue,borderRadius:'3px',padding:'12px 16px',fontSize:'12px',color:'#90CAF9',lineHeight:'1.7'} },
+        '⚠ Typical window shown is based on historical patterns. ',
+        e('strong', null, 'Always call the road commission to confirm current frost law status before dispatch.'),
+        ' Conditions vary year to year based on temperature and soil conditions.'
+      )
+    ),
+    !county && e('div', { style:{textAlign:'center',padding:'50px 20px',color:C.grayDark} },
+      e('div', { style:{fontSize:'36px',marginBottom:'10px'} }, '🔍'),
+      e('div', { style:{fontSize:'13px'} }, 'Type a county name above to look up frost law info.')
+    )
+  );
+}
+
+// ── Michigan SVG Map ──────────────────────────────────────────────────────────
+function MichiganMap(props) {
+  var counties = props.counties || [];
+  var routeCoords = props.routeCoords || [];
+  var originPt = props.origin;
+  var destPt = props.destination;
+
+  var LON_MIN=-90.5, LON_MAX=-82.0, LAT_MIN=41.6, LAT_MAX=48.3;
+  var W=600, H=460;
+
+  function project(lon, lat) {
+    return { x:((lon-LON_MIN)/(LON_MAX-LON_MIN))*W, y:H-((lat-LAT_MIN)/(LAT_MAX-LAT_MIN))*H };
+  }
+
+  var countySet = {};
+  counties.forEach(function(c){ countySet[c] = true; });
+
+  // Build route polyline from actual coords (sampled)
+  var routePts = [];
+  if (routeCoords.length > 0) {
+    var step = Math.max(1, Math.floor(routeCoords.length / 60));
+    for (var i = 0; i < routeCoords.length; i += step) {
+      var pt = project(routeCoords[i][0], routeCoords[i][1]);
+      routePts.push(pt.x.toFixed(1) + ',' + pt.y.toFixed(1));
+    }
+  }
+
+  var oProj = originPt ? project(originPt.lon, originPt.lat) : null;
+  var dProj = destPt   ? project(destPt.lon,   destPt.lat)   : null;
+
+  var children = [
+    e('rect', { key:'bg', width:W, height:H, fill:'#1A1A2E' }),
+    e('line', { key:'h', x1:0, y1:H/2, x2:W, y2:H/2, stroke:'#2A2A3A', strokeWidth:'0.5' }),
+    e('line', { key:'v', x1:W/2, y1:0, x2:W/2, y2:H, stroke:'#2A2A3A', strokeWidth:'0.5' })
+  ];
+
+  // County dots
+  Object.keys(COUNTY_CENTROIDS).forEach(function(name) {
+    var c = COUNTY_CENTROIDS[name];
+    var p = project(c[0], c[1]);
+    var onRoute = !!countySet[name];
+    children.push(e('g', { key:'c'+name },
+      e('circle', { cx:p.x, cy:p.y, r:onRoute ? 8 : 3.5,
+        fill:onRoute ? C.gold : '#333355',
+        stroke:onRoute ? C.white : '#555577',
+        strokeWidth:onRoute ? 1.5 : 0.7,
+        opacity:onRoute ? 1 : 0.7 }),
+      onRoute && e('text', { x:p.x, y:p.y-11, textAnchor:'middle', fontSize:'8', fill:C.goldBright, fontFamily:'Arial', fontWeight:'bold' }, name)
+    ));
+  });
+
+  // Route line
+  if (routePts.length > 1) {
+    children.push(e('polyline', { key:'route', points:routePts.join(' '), fill:'none', stroke:C.goldBright, strokeWidth:'3.5', strokeOpacity:'0.95', strokeDasharray:'7,3' }));
+  }
+
+  // A/B markers
+  if (oProj) children.push(e('g', { key:'origin' },
+    e('circle', { cx:oProj.x, cy:oProj.y, r:12, fill:'#2E7D32', stroke:'white', strokeWidth:'2' }),
+    e('text', { x:oProj.x, y:oProj.y+5, textAnchor:'middle', fontSize:'12', fill:'white', fontFamily:'Arial', fontWeight:'bold' }, 'A'),
+    e('text', { x:oProj.x, y:oProj.y+24, textAnchor:'middle', fontSize:'8', fill:'#66BB6A', fontFamily:'Arial', fontWeight:'bold' }, 'ORIGIN')
+  ));
+  if (dProj) children.push(e('g', { key:'dest' },
+    e('circle', { cx:dProj.x, cy:dProj.y, r:12, fill:'#C97A00', stroke:'white', strokeWidth:'2' }),
+    e('text', { x:dProj.x, y:dProj.y+5, textAnchor:'middle', fontSize:'12', fill:'white', fontFamily:'Arial', fontWeight:'bold' }, 'B'),
+    e('text', { x:dProj.x, y:dProj.y+24, textAnchor:'middle', fontSize:'8', fill:'#FFD580', fontFamily:'Arial', fontWeight:'bold' }, 'DEST')
+  ));
+
+  // Legend
+  children.push(e('g', { key:'legend', transform:'translate(8,8)' },
+    e('rect', { width:130, height:74, fill:'#141414', fillOpacity:'0.92', rx:'3' }),
+    e('circle', { cx:14, cy:14, r:5, fill:'#2E7D32', stroke:'white', strokeWidth:'1' }),
+    e('text', { x:24, y:18, fontSize:'9', fill:C.white, fontFamily:'Arial' }, 'Origin'),
+    e('circle', { cx:14, cy:30, r:5, fill:'#C97A00', stroke:'white', strokeWidth:'1' }),
+    e('text', { x:24, y:34, fontSize:'9', fill:C.white, fontFamily:'Arial' }, 'Destination'),
+    e('circle', { cx:14, cy:46, r:5, fill:C.gold }),
+    e('text', { x:24, y:50, fontSize:'9', fill:C.white, fontFamily:'Arial' }, 'Route county'),
+    e('circle', { cx:14, cy:62, r:3.5, fill:'#333355', stroke:'#555577', strokeWidth:'0.7' }),
+    e('text', { x:24, y:66, fontSize:'9', fill:C.grayDark, fontFamily:'Arial' }, 'Other county')
+  ));
+
+  return e('div', { style:{marginBottom:'20px'} },
+    e('div', { style:{fontSize:'11px',color:C.grayDark,letterSpacing:'2px',marginBottom:'8px'} }, 'ROUTE MAP — ACTUAL ROAD PATH'),
+    e('div', { style:{background:'#1A1A2E',border:'1px solid '+C.gold,borderRadius:'3px'} },
+      e('svg', { viewBox:'0 0 '+W+' '+H, width:'100%', style:{display:'block'} }, children)
+    )
+  );
+}
+
+// ── Route Tab ─────────────────────────────────────────────────────────────────
+function RouteTab() {
+  var ro = useState(''); var origin = ro[0]; var setOrigin = ro[1];
+  var rd = useState(''); var dest = rd[0]; var setDest = rd[1];
+  var rl = useState(false); var loading = rl[0]; var setLoading = rl[1];
+  var rr = useState(null); var result = rr[0]; var setResult = rr[1];
+  var re = useState(null); var error = re[0]; var setError = re[1];
+
+  function plan() {
+    if (!origin.trim() || !dest.trim()) return;
+    setLoading(true); setError(null); setResult(null);
+    fetch('/.netlify/functions/route', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ origin:origin.trim(), destination:dest.trim() })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res.ok) throw new Error(res.error || 'Route calculation failed');
+      setResult(res);
+      setLoading(false);
+    })
+    .catch(function(err){
+      setError(err.message);
+      setLoading(false);
+    });
+  }
+
+  return e('div', null,
+    e('div', { style:{fontSize:'13px',color:C.gray,marginBottom:'16px',lineHeight:'1.7'} },
+      '100% self-sufficient — no AI tokens used. Addresses are geocoded via OpenStreetMap, routing via OSRM, and county detection uses geographic bounding boxes. All computed server-side.'
+    ),
+    e('div', { style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'12px',marginBottom:'14px'} },
+      ['🟢 Origin Address', '🏁 Destination Address'].map(function(lbl, idx){
+        var val = idx===0 ? origin : dest;
+        var set = idx===0 ? setOrigin : setDest;
+        var ph  = idx===0 ? 'e.g. Detroit, MI' : 'e.g. Lansing, MI';
+        return e('div', { key:lbl },
+          e('label', { style:{display:'block',fontSize:'11px',color:C.grayDark,letterSpacing:'2px',marginBottom:'6px'} }, lbl),
+          e('input', { value:val, onChange:function(ev){ set(ev.target.value); },
+            onKeyDown:function(ev){ if(ev.key==='Enter' && !loading) plan(); },
+            placeholder:ph,
+            style:{width:'100%',background:C.surface,border:'1px solid '+C.border,color:C.white,padding:'10px 14px',borderRadius:'3px',fontSize:'14px',outline:'none'} })
+        );
+      })
+    ),
+    e('button', { onClick:plan, disabled:loading || !origin.trim() || !dest.trim(),
+      style:{background:loading ? C.surfaceAlt : C.gold,color:loading ? C.gray : '#0A0A0A',border:'1px solid '+(loading ? C.border : C.gold),padding:'10px 26px',borderRadius:'3px',fontSize:'12px',fontWeight:'700',letterSpacing:'2px',cursor:loading ? 'not-allowed' : 'pointer',textTransform:'uppercase',marginBottom:'20px'} },
+      loading ? '⟳ CALCULATING ROUTE…' : '🗺 PLAN ROUTE & CHECK FROST LAWS'
+    ),
+    error && e(ErrBox, { msg:error, onRetry:plan }),
+    loading && e(Spinner),
+    result && !loading && e('div', null,
+      // Summary bar
+      e('div', { style:{background:C.surface,border:'1px solid '+C.gold,borderRadius:'3px',padding:'14px 18px',marginBottom:'14px'} },
+        e('div', { style:{display:'flex',gap:'24px',flexWrap:'wrap',marginBottom:'10px'} },
+          e('div', null,
+            e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'2px'} }, 'DISTANCE'),
+            e('div', { style:{fontSize:'22px',fontWeight:'900',color:C.goldBright} }, result.distanceMi + ' mi')
+          ),
+          e('div', null,
+            e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'2px'} }, 'DRIVE TIME'),
+            e('div', { style:{fontSize:'22px',fontWeight:'900',color:C.goldBright} }, result.duration)
+          ),
+          e('div', { style:{flex:1} },
+            e('div', { style:{fontSize:'10px',color:C.grayDark,letterSpacing:'2px',marginBottom:'6px'} }, 'MICHIGAN COUNTIES ALONG ROUTE (' + result.counties.length + ')'),
+            e('div', { style:{display:'flex',flexWrap:'wrap',gap:'5px'} },
+              result.counties.map(function(c){
+                var st = getCountyStatus(c);
+                var hot = st === 'ACTIVE';
+                return e('span', { key:c, style:{background:hot ? '#2A1500' : C.surfaceAlt,border:'1px solid '+(hot ? '#C97A00' : C.border),color:hot ? '#FFAA44' : C.gray,padding:'2px 8px',borderRadius:'2px',fontSize:'11px',fontWeight:hot ? '700' : '400'} },
+                  (hot ? '⚠ ' : '') + c);
+              })
+            )
+          )
+        ),
+        e('div', { style:{fontSize:'11px',color:C.grayDark,borderTop:'1px solid '+C.border,paddingTop:'8px'} },
+          '🟢 ' + result.origin.display.split(',').slice(0,3).join(',') +
+          '  →  🏁 ' + result.destination.display.split(',').slice(0,3).join(',')
+        )
+      ),
+      // Map
+      e(MichiganMap, { counties:result.counties, routeCoords:result.routeCoords, origin:result.origin, destination:result.destination }),
+      // County breakdown
+      e('div', { style:{fontSize:'11px',letterSpacing:'3px',color:C.grayDark,marginBottom:'10px',fontWeight:'700'} }, 'FROST LAW STATUS BY COUNTY'),
+      e('div', { style:{display:'flex',flexDirection:'column',gap:'8px'} },
+        result.counties.map(function(c){
+          var cd = COUNTY_DATA[c];
+          var st = getCountyStatus(c);
+          var ss = STATUS_STYLE[st] || STATUS_STYLE.INFO;
+          return e('div', { key:c, style:{background:C.surface,border:'1px solid '+(st==='ACTIVE' ? '#C97A00' : C.border),borderLeft:'4px solid '+ss.badge,borderRadius:'3px',padding:'12px 16px'} },
+            e('div', { style:{display:'flex',justifyContent:'space-between',gap:'10px',flexWrap:'wrap'} },
+              e('div', { style:{flex:1} },
+                e('div', { style:{display:'flex',gap:'8px',marginBottom:'6px',alignItems:'center'} },
+                  e(StatusBadge, { status:st }),
+                  e('span', { style:{fontSize:'14px',fontWeight:'700',color:C.goldBright} }, '📍 ' + c + ' County')
+                ),
+                cd && e('div', { style:{display:'flex',gap:'16px',flexWrap:'wrap',fontSize:'12px',color:C.gray} },
+                  e('span', null, '📅 Typical: ' + cd.typically),
+                  e('span', null, '🛣 ' + cd.roads)
+                )
+              ),
+              cd && e('a', { href:'tel:'+cd.phone, style:{color:C.gold,fontSize:'13px',fontWeight:'700',flexShrink:0,alignSelf:'center'} }, '📞 ' + cd.phone)
+            )
+          );
+        })
+      )
+    )
+  );
+}
+
+// ── App ───────────────────────────────────────────────────────────────────────
+function App() {
+  var rt = useState('statewide'); var tab = rt[0]; var setTab = rt[1];
+  var ru = useState(false); var unlocked = ru[0]; var setUnlocked = ru[1];
+  var rp = useState(''); var pw = rp[0]; var setPw = rp[1];
+  var re = useState(false); var pwErr = re[0]; var setPwErr = re[1];
+  var rs = useState(false); var showShare = rs[0]; var setShowShare = rs[1];
+
+  useEffect(function(){ if(sessionStorage.getItem('naj_ok')==='1') setUnlocked(true); }, []);
+
+  function tryLogin() {
+    if (pw.trim().toUpperCase() === 'NAJ') { sessionStorage.setItem('naj_ok','1'); setUnlocked(true); }
+    else { setPwErr(true); setPw(''); }
+  }
+
+  if (!unlocked) return e('div', { style:{minHeight:'100vh',background:'#0A0A0A',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'} },
+    e('div', { style:{background:'#141414',border:'2px solid #C9A84C',borderRadius:'6px',padding:'36px',maxWidth:'400px',width:'100%',textAlign:'center'} },
+      e('div', { style:{marginBottom:'4px'} },
+        e('span', { style:{fontSize:'32px',fontWeight:'900',letterSpacing:'3px',color:'#C9A84C'} }, 'NAJ'),
+        e('span', { style:{fontSize:'15px',fontWeight:'700',letterSpacing:'4px',color:'#fff',marginLeft:'8px'} }, 'TRUCKING')
+      ),
+      e('div', { style:{fontSize:'13px',color:'#888',letterSpacing:'2px',marginBottom:'28px'} }, 'MICHIGAN FROST LAW MONITOR'),
+      e('input', { type:'password', placeholder:'Enter password', value:pw,
+        onChange:function(ev){ setPw(ev.target.value); setPwErr(false); },
+        onKeyDown:function(ev){ if(ev.key==='Enter') tryLogin(); },
+        style:{width:'100%',background:'#0A0A0A',border:'2px solid '+(pwErr ? '#C97A00' : '#2A2A2A'),color:'#fff',padding:'12px 16px',borderRadius:'3px',fontSize:'16px',outline:'none',marginBottom:'10px',textAlign:'center',letterSpacing:'4px'} }),
+      pwErr && e('div', { style:{color:'#FFAA44',fontSize:'12px',marginBottom:'10px'} }, 'Incorrect password.'),
+      e('button', { onClick:tryLogin, style:{width:'100%',background:'#C9A84C',color:'#0A0A0A',border:'none',padding:'12px',borderRadius:'3px',fontSize:'13px',fontWeight:'700',letterSpacing:'3px',cursor:'pointer',textTransform:'uppercase'} }, 'ENTER'),
+      e('div', { style:{fontSize:'11px',color:'#444',marginTop:'20px'} }, 'NAJ Trucking, Inc. · Authorized Personnel Only')
+    )
+  );
+
+  function tabBtn(id, label) {
+    return e('button', { key:id, onClick:function(){ setTab(id); },
+      style:{padding:'10px 18px',fontSize:'12px',fontWeight:'700',letterSpacing:'1.5px',cursor:'pointer',border:'none',borderBottom:tab===id ? '2px solid '+C.gold : '2px solid transparent',background:'transparent',color:tab===id ? C.goldBright : C.gray,whiteSpace:'nowrap',textTransform:'uppercase'} }, label);
+  }
+
+  return e('div', { style:{minHeight:'100vh',background:C.bg,color:C.white} },
+    e('div', { style:{background:C.gold,height:'6px'} }),
+    e('div', { style:{background:C.surface,borderBottom:'3px solid '+C.gold,padding:'16px 24px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'} },
+      e('div', { style:{display:'flex',alignItems:'center',gap:'14px'} },
+        e('div', null,
+          e('span', { style:{fontSize:'28px',fontWeight:'900',letterSpacing:'3px',color:C.gold} }, 'NAJ'),
+          e('span', { style:{fontSize:'12px',fontWeight:'700',letterSpacing:'4px',color:C.white,marginLeft:'8px'} }, 'TRUCKING')
+        ),
+        e('div', { style:{width:'2px',height:'44px',background:C.border} }),
+        e('div', null,
+          e('div', { style:{fontSize:'20px',fontWeight:'900',letterSpacing:'2px'} }, 'Michigan Frost Law Monitor'),
+          e('div', { style:{fontSize:'11px',color:C.gray,letterSpacing:'2px'} }, 'SPRING WEIGHT RESTRICTION TRACKER · LIVE MDOT DATA')
+        )
+      ),
+      e('button', { onClick:function(){ setShowShare(!showShare); },
+        style:{background:showShare ? C.gold : 'transparent',color:showShare ? '#0A0A0A' : C.gray,border:'1px solid '+(showShare ? C.gold : C.border),padding:'7px 14px',borderRadius:'3px',fontSize:'11px',fontWeight:'700',letterSpacing:'1.5px',cursor:'pointer',textTransform:'uppercase'} }, '🔗 SHARE')
+    ),
+    e('div', { style:{background:C.surface,borderBottom:'1px solid '+C.border,padding:'0 24px',display:'flex',overflowX:'auto'} },
+      tabBtn('statewide','🗺 Statewide'),
+      tabBtn('county','🔍 County Search'),
+      tabBtn('route','🚛 Route Planner')
+    ),
+    e('div', { style:{padding:'20px 24px',maxWidth:'980px',margin:'0 auto'} },
+      tab==='statewide' && e(StatewideTab),
+      tab==='county'    && e(CountyTab),
+      tab==='route'     && e(RouteTab),
+      showShare && e('div', { style:{marginTop:'28px',background:C.surface,border:'1px solid '+C.gold,borderRadius:'3px',padding:'14px 16px'} },
+        e('div', { style:{fontSize:'11px',letterSpacing:'2px',color:C.goldBright,fontWeight:'700',marginBottom:'8px'} }, '📤 SHARE WITH YOUR TEAM'),
+        e('div', { style:{fontSize:'12px',color:'#FFD580',marginBottom:'10px',fontWeight:'700'} }, '👆 Click the link below, then press Ctrl+C / ⌘+C to copy.'),
+        e('input', { readOnly:true, value:window.location.href,
+          onClick:function(ev){ ev.target.select(); },
+          onFocus:function(ev){ ev.target.select(); },
+          style:{width:'100%',background:'#0A0A0A',border:'2px solid '+C.gold,color:C.goldBright,padding:'10px 14px',borderRadius:'3px',fontSize:'13px',fontFamily:'monospace',outline:'none'} })
+      ),
+      e('div', { style:{marginTop:'16px',paddingTop:'12px',borderTop:'1px solid '+C.border,fontSize:'11px',color:C.grayDark,letterSpacing:'1px',lineHeight:'1.8'} },
+        'DATA FROM MDOT · NO AI OR TOKENS USED · ALWAYS VERIFY BEFORE DISPATCH · ',
+        e('a', { href:'https://najtrucking.com',target:'_blank',style:{color:C.gold} }, 'NAJTRUCKING.COM')
+      )
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+</script>
+</body>
+</html>
